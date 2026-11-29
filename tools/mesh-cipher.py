@@ -6,7 +6,8 @@ mesh-cipher.py - switch Meshtastic channels between AES and GOST (meshtastic-gos
     mesh-cipher.py gost   [PORT ...] [options]  switch channels to CIPHER_SUITE_GOST (Kuznyechik-MGM)
     mesh-cipher.py aes    [PORT ...] [options]  switch channels back to CIPHER_SUITE_AES
 
-PORT is a serial port (/dev/cu.usbmodem1101). status with no PORT shows every /dev/cu.usbmodem* and
+PORT is a serial port (/dev/cu.usbmodem1101; on macOS a /dev/tty.* name is changed to its /dev/cu.*
+twin, since opening /dev/tty.* waits for a carrier and hangs). status with no PORT shows every /dev/cu.usbmodem* and
 /dev/cu.usbserial* port; aes and gost need their PORTs named, or --all-ports to switch every board
 plugged in. Switch every node of a mesh in one run: a GOST channel has a
 different channel hash than the AES channel of the same name and PSK, so AES and GOST nodes no
@@ -107,6 +108,17 @@ def find_ports():
     if not ports:
         sys.exit("error: no serial ports found; name one")
     return ports
+
+
+def callout_port(port):
+    """On macOS, /dev/tty.* is the call-in side of a serial port: opening it waits for a carrier the board never
+    raises, so it hangs. Use the call-out side, /dev/cu.*, which opens at once."""
+    if sys.platform == "darwin" and port.startswith("/dev/tty."):
+        cu = "/dev/cu." + port[len("/dev/tty."):]
+        if os.path.exists(cu):
+            print("note: using %s (on macOS, %s waits for a carrier and hangs)" % (cu, port), file=sys.stderr)
+            return cu
+    return port
 
 
 def connect(port):
@@ -212,7 +224,7 @@ def main():
 
     if not args.ports and args.command != "status" and not args.all_ports:
         sys.exit("error: name the PORTs to switch, or use --all-ports to switch every board plugged in")
-    ports = args.ports or find_ports()
+    ports = [callout_port(p) for p in args.ports] or find_ports()
     if args.command == "status":
         for port in ports:
             iface = connect(port)
