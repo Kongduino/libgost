@@ -92,6 +92,29 @@ vector available (RFC 7091, and VKO 256/512 from R 50.1.113-2016 on the
 512-bit curve), and only then generates the paramSetB vectors used by
 `test_gost3410.c`.
 
+## Meshtastic
+
+libgost provides the GOST channel cipher suite of a Meshtastic firmware build
+(Kuznyechik-MGM, with the channel key derived from the PSK by
+KDF_GOSTR3411_2012_256). [`tools/mesh-cipher.py`](tools/mesh-cipher.py)
+switches the channels of boards running that firmware between AES and GOST,
+over USB serial:
+
+```
+tools/mesh-cipher.py status                        # every board plugged in
+tools/mesh-cipher.py gost PORT [PORT ...]          # e.g. /dev/cu.usbmodem1101
+tools/mesh-cipher.py aes  PORT [PORT ...]
+```
+
+It switches channel 0 by default (`--ch N`, `--all-ch` for others), keeps the
+PSK unless given `--psk random|base64:...|hex:...`, and reads every board back
+to verify the change. A GOST channel has a different channel hash, so switch
+every node of a mesh together. GOST needs a PSK: an empty one is refused, and
+the public default key only goes with `--force`. The script needs a
+`meshtastic` Python package that knows `ChannelSettings.cipher_suite`; set
+`MESHTASTIC_GOST_PYTHON` to its interpreter, or have it behind a
+`meshtastic-gost` command.
+
 ## Acknowledgement
 
 This project started from Evgeny Drobotun's
